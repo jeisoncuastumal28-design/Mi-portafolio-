@@ -1,0 +1,20 @@
+{
+  "name": "Piloto Shopify - Validacion de pedido y borrador de confirmacion",
+  "nodes": [
+    { "parameters": { "httpMethod": "POST", "path": "shopify-order-demo", "responseMode": "responseNode", "options": {} }, "id": "n1", "name": "Webhook Pedido Shopify", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 300] },
+    { "parameters": { "jsCode": "const p = $json.body ?? $json;\nif (!p.order_number || !p.customer?.email || !Array.isArray(p.line_items) || p.line_items.length === 0) throw new Error('Payload incompleto');\nconst nombre = `${p.customer.first_name ?? ''} ${p.customer.last_name ?? ''}`.trim() || 'cliente';\nconst total = Number(p.total_price ?? 0);\nconst moneda = (p.currency ?? 'COP').toUpperCase();\nreturn [{ json: { codigo_pedido: `SHOP-${p.order_number}`, cliente: nombre, email: p.customer.email.trim(), moneda, total, requiere_revision_manual: total >= 300000, borrador_confirmacion: `Hola ${nombre}, recibimos tu pedido SHOP-${p.order_number} por ${total} ${moneda}.` }}];" }, "id": "n2", "name": "Normalizar y Validar", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [480, 300] },
+    { "parameters": { "conditions": { "boolean": [{ "value1": "={{ $json.requiere_revision_manual }}", "value2": true }] } }, "id": "n3", "name": "Monto Alto?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [720, 300] },
+    { "parameters": { "values": { "string": [{ "name": "estado_flujo", "value": "revision_manual" }] }, "options": {} }, "id": "n4", "name": "Revision Manual", "type": "n8n-nodes-base.set", "typeVersion": 2, "position": [960, 200] },
+    { "parameters": { "values": { "string": [{ "name": "estado_flujo", "value": "listo_para_despacho" }] }, "options": {} }, "id": "n5", "name": "Borrador Confirmacion", "type": "n8n-nodes-base.set", "typeVersion": 2, "position": [960, 400] },
+    { "parameters": { "respondWith": "json", "responseBody": "={{ $json }}", "options": {} }, "id": "n6", "name": "Responder Webhook", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [1220, 300] }
+  ],
+  "connections": {
+    "Webhook Pedido Shopify": { "main": [[{ "node": "Normalizar y Validar", "type": "main", "index": 0 }]] },
+    "Normalizar y Validar": { "main": [[{ "node": "Monto Alto?", "type": "main", "index": 0 }]] },
+    "Monto Alto?": { "main": [[{ "node": "Revision Manual", "type": "main", "index": 0 }], [{ "node": "Borrador Confirmacion", "type": "main", "index": 0 }]] },
+    "Revision Manual": { "main": [[{ "node": "Responder Webhook", "type": "main", "index": 0 }]] },
+    "Borrador Confirmacion": { "main": [[{ "node": "Responder Webhook", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}
